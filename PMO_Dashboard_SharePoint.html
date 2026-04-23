@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMO RAID Dashboard</title>
+<style>
+:root{--bg:#0d0f14;--surface:#141720;--border:#1e2333;--accent:#4f8ef7;--red:#f74f5e;--amber:#f7a94f;--green:#4ff79e;--text:#e4e8f5;--muted:#5a6180;--card:#181c28}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);padding:20px}
+h1{font-size:20px;margin-bottom:16px;color:#fff}
+h1 span{color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#141720;padding:14px;border-radius:8px;border:1px solid var(--border);margin-bottom:14px}
+label{font-size:12px;color:var(--muted)}
+input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-size:13px}
+#inp-list{width:220px}
+.btn{background:var(--accent);color:#fff;border:none;padding:9px 20px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer}
+.btn:hover{opacity:.8}
+.btn2{background:#1e2333;border:1px solid var(--border);color:var(--muted)}
+#msg{padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:13px;display:none;white-space:pre-wrap;line-height:1.6}
+#msg.err{background:#2a0d10;border:1px solid var(--red);color:#f99;display:block}
+#msg.ok{background:#0d2a1a;border:1px solid var(--green);color:#9f9;display:block}
+#msg.warn{background:#2a1d0d;border:1px solid var(--amber);color:#fc9;display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;position:relative}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--k,var(--accent))}
+.kl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.kv{font-size:30px;font-weight:700;color:var(--k,#fff);font-family:monospace}
+.kpi.red{--k:var(--red)}.kpi.amb{--k:var(--amber)}.kpi.blu{--k:var(--accent)}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);padding:10px 14px;border-radius:8px;border:1px solid var(--border);margin-bottom:14px}
+.frow label{font-size:11px;color:var(--muted)}
+select{background:var(--card);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:5px;font-size:12px;cursor:pointer}
+.tcard{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.th2{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.th2 h2{font-size:13px;font-weight:600}
+#rc{font-size:11px;font-family:monospace;color:var(--muted);background:var(--bg);padding:2px 10px;border-radius:20px;border:1px solid var(--border)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:var(--surface);padding:8px 12px;text-align:left;font-size:10px;text-transform:uppercase;color:var(--muted);white-space:nowrap;cursor:pointer}
+thead th:hover{color:var(--text)}
+thead th.asc::after{content:' ↑';color:var(--accent)}
+thead th.desc::after{content:' ↓';color:var(--accent)}
+tbody tr{border-bottom:1px solid var(--border)}
+tbody tr:hover{background:rgba(79,142,247,.04)}
+tbody td{padding:8px 12px;vertical-align:top}
+.idc{font-family:monospace;color:var(--muted);font-size:11px}
+.rag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;font-weight:700;text-transform:uppercase}
+.rH{background:rgba(247,79,94,.15);color:var(--red)}
+.rM{background:rgba(247,169,79,.15);color:var(--amber)}
+.rL{background:rgba(79,247,158,.1);color:var(--green)}
+.r_{background:rgba(255,255,255,.05);color:var(--muted)}
+.tb{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;background:rgba(79,142,247,.12);color:var(--accent)}
+.wp{font-family:monospace;font-size:11px;color:var(--muted)}
+.wp.aged{color:var(--amber)}.wp.vaged{color:var(--red)}
+.trunc{max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{color:var(--muted);font-size:11px;max-width:270px;line-height:1.4}
+.pages{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.pb{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:5px;font-size:12px;cursor:pointer}
+.pb:hover,.pb.on{border-color:var(--accent);color:var(--accent)}
+.pb:disabled{opacity:.3;cursor:default}
+#ts{font-size:11px;color:var(--muted);margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<h1>Customer Connect <span>PMO RAID Dashboard</span></h1>
+
+<div class="row">
+  <label>List Name</label>
+  <input type="text" id="inp-list" value="Release 2 RAID" />
+  <button class="btn" id="btn-load">Load Data</button>
+  <button class="btn btn2" id="btn-demo">Load Demo</button>
+  <span id="ts"></span>
+</div>
+
+<div id="msg"></div>
+
+<div class="kpis">
+  <div class="kpi blu"><div class="kl">Open Items</div><div class="kv" id="k0">—</div></div>
+  <div class="kpi"><div class="kl">Open Risks</div><div class="kv" id="k1">—</div></div>
+  <div class="kpi"><div class="kl">Open Issues</div><div class="kv" id="k2">—</div></div>
+  <div class="kpi"><div class="kl">Assm/Dec/Dep/Del</div><div class="kv" id="k3">—</div></div>
+  <div class="kpi red"><div class="kl">Red / High</div><div class="kv" id="k4">—</div></div>
+  <div class="kpi amb"><div class="kl">Overdue</div><div class="kv" id="k5">—</div></div>
+  <div class="kpi amb"><div class="kl">Aged &gt; 12 Weeks</div><div class="kv" id="k6">—</div></div>
+</div>
+
+<div class="frow">
+  <label>Filter:</label>
+  <select id="ft"><option value="">All RAID Types</option></select>
+  <select id="fs"><option value="">All Statuses</option></select>
+  <select id="fr"><option value="">All RAG</option></select>
+  <select id="fw"><option value="">All Workstreams</option></select>
+  <select id="fo"><option value="">All Owners</option></select>
+  <button class="btn btn2" id="btn-clear" style="padding:5px 12px;font-size:11px">✕ Clear</button>
+</div>
+
+<div class="tcard">
+  <div class="th2">
+    <h2>All Open Items <span style="color:var(--muted);font-weight:400;font-size:12px"> — oldest first</span></h2>
+    <span id="rc">—</span>
+  </div>
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th data-col="ID">ID</th>
+          <th data-col="Type">Type</th>
+          <th data-col="Title">Title</th>
+          <th data-col="WS">Workstream</th>
+          <th data-col="Owner">Owner</th>
+          <th data-col="RAG">RAG</th>
+          <th data-col="Due">Due Date</th>
+          <th data-col="Weeks">Weeks</th>
+          <th>Latest Update</th>
+        </tr>
+      </thead>
+      <tbody id="tb">
+        <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">Click Load Data to connect to SharePoint, or Load Demo to preview</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pages" id="pg"></div>
+</div>
+
+<script>
+var all=[],open=[],filt=[];
+var sc='Weeks',sd=-1,pg=1,PS=50;
+
+var C={
+  Status:['Item_Status','Item_x0020_Status','ItemStatus'],
+  Type:['RAID_Type','RAID_x0020_Type','RAIDType'],
+  RAG:['RAG_Status','RAG_x0020_Status','RAGStatus'],
+  Owner:['Assigned_to','Assigned_x0020_to','AssignedTo','AssignedTo0'],
+  WS:['Workstream'],
+  Due:['Due_Date','Due_x0020_Date','DueDate'],
+  Notes:['Resolution_x002f_Mitigation_x002f','Resolution_x002f_Mitigation','Resolution_Mitigation','Resolution'],
+  Weeks:['Weeks_Since_Creation','Weeks_x0020_Since_x0020_Creation','WeeksSinceCreation']
+};
+
+function gf(item,k){
+  if(k==='ID')return item.ID||item.Id||'';
+  if(k==='Title')return item.Title||'';
+  var a=C[k]||[k];
+  for(var i=0;i<a.length;i++)if(item[a[i]]!=null)return item[a[i]];
+  return '';
+}
+
+function isOpen(x){
+  var s=String(gf(x,'Status')||'').toLowerCase();
+  return !s||(s.indexOf('closed')<0&&s.indexOf('approved decision')<0);
+}
+
+function msg(t,c){var e=document.getElementById('msg');e.textContent=t;e.className=c;e.style.display=t?'block':'none';}
+function sv(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+function gv(id){return document.getElementById(id).value;}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── METHOD 1: JSOM (SharePoint JavaScript Object Model) ───
+// Works natively inside SharePoint with no CORS issues
+function loadViaJSOM(listName) {
+  msg('Loading via SharePoint JSOM…','warn');
+  var ctx = new SP.ClientContext.get_current();
+  var web = ctx.get_web();
+  var list = web.get_lists().getByTitle(listName);
+  var caml = new SP.CamlQuery();
+  caml.set_viewXml('<View><RowLimit>5000</RowLimit></View>');
+  var items = list.getItems(caml);
+  ctx.load(items);
+  ctx.executeQueryAsync(
+    function() {
+      var results = [];
+      var e = items.getEnumerator();
+      while(e.moveNext()) {
+        var item = e.get_current();
+        var obj = { ID: item.get_id(), Title: item.get_item('Title') || '' };
+        // Load all fields we need
+        var fields = ['Item_Status','RAID_Type','RAG_Status','Assigned_to','Workstream','Due_Date','Resolution_x002f_Mitigation_x002f','Weeks_Since_Creation','Created','Category'];
+        fields.forEach(function(f) {
+          try { obj[f] = item.get_item(f); } catch(ex) { obj[f] = null; }
+        });
+        results.push(obj);
+      }
+      processItems(results, 'JSOM');
+    },
+    function(sender, args) {
+      msg('JSOM failed: ' + args.get_message() + '\nTrying REST API…', 'warn');
+      loadViaREST(listName);
+    }
+  );
+}
+
+// ── METHOD 2: REST API with current site URL ──────────────
+function loadViaREST(listName) {
+  // Get site URL from SharePoint context or current page
+  var siteUrl = '';
+  try { siteUrl = _spPageContextInfo.webAbsoluteUrl; } catch(e) {}
+  if (!siteUrl) siteUrl = window.location.origin + window.location.pathname.split('/SiteAssets')[0].split('/sites')[0];
+
+  msg('Trying REST at: ' + siteUrl, 'warn');
+
+  var url = siteUrl + "/_api/web/lists/getbytitle('" + encodeURIComponent(listName) + "')/items?$top=5000";
+  fetch(url, { headers:{'Accept':'application/json;odata=verbose'}, credentials:'include' })
+  .then(function(r) {
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  })
+  .then(function(d) {
+    var items = d&&d.d&&d.d.results ? d.d.results : (d&&d.value ? d.value : []);
+    if(!items.length) throw new Error('No items returned');
+    processItems(items, 'REST');
+  })
+  .catch(function(e) {
+    msg('REST also failed: ' + e.message + '\n\nBoth methods failed. Try clicking Load Data again after navigating to:\n' + siteUrl, 'err');
+  });
+}
+
+// ── METHOD 3: Try multiple possible site URLs ─────────────
+function loadSP() {
+  var listName = document.getElementById('inp-list').value.trim();
+  if(!listName) { msg('Please enter a list name','err'); return; }
+
+  // Try JSOM first (best for SharePoint)
+  if(typeof SP !== 'undefined' && typeof SP.ClientContext !== 'undefined') {
+    loadViaJSOM(listName);
+    return;
+  }
+
+  // JSOM not available — try to load SP.js then use JSOM
+  var spjs = document.createElement('script');
+  spjs.src = '/_layouts/15/sp.js';
+  spjs.onload = function() {
+    SP.SOD.executeFunc('sp.js', 'SP.ClientContext', function() {
+      loadViaJSOM(listName);
+    });
+  };
+  spjs.onerror = function() {
+    // sp.js failed — fall back to REST
+    loadViaREST(listName);
+  };
+  document.head.appendChild(spjs);
+}
+
+function processItems(items, method) {
+  all = items;
+  open = all.filter(isOpen);
+  buildFilters();
+  applyFilters();
+  msg('✓ Loaded ' + all.length + ' items (' + open.length + ' open) via ' + method, 'ok');
+  sv('ts', 'Last refreshed: ' + new Date().toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'}));
+}
+
+// ── DEMO DATA ─────────────────────────────────────────────
+function loadDemo(){
+  var types=['Risk','Issue','Dependency','Decision','Assumption','Delivered Risk'];
+  var rags=['High','Medium','Low'];
+  var ws=['Salesforce','Finance','Fulfilment','Data Migration','Testing/QA','Integration','Reporting','Environments','Data'];
+  var owners=['Steve Walker','Marion Dare','Zac Evers','Anna Russo','Fiona Allen','Tom Klimovski','Adrian Soares','Anthony Lieu','Charlotte Infield','Vinh Vuong'];
+  var stats=['Open','In Progress','Monitor','Escalated','Closed','Closed','Closed'];
+  var items=[];
+  for(var i=1;i<=180;i++){
+    var cr=new Date(Date.now()-Math.random()*365*86400000);
+    var wk=Math.floor((Date.now()-cr.getTime())/(7*86400000));
+    var du=new Date(Date.now()+(Math.random()-.5)*60*86400000);
+    items.push({ID:i,Title:'Sample RAID Item '+i,Item_Status:stats[i%stats.length],RAID_Type:types[i%types.length],RAG_Status:rags[i%3],Assigned_to:owners[i%owners.length],Workstream:ws[i%ws.length],Due_Date:du.toISOString(),Resolution_x002f_Mitigation_x002f:new Date().toLocaleDateString('en-AU')+' Sample note '+i,Weeks_Since_Creation:wk});
+  }
+  processItems(items, 'Demo');
+  msg('Demo data loaded — click Load Data to connect to your live SharePoint list','warn');
+}
+
+function uniq(a){var s={},o=[];a.forEach(function(v){if(v&&!s[v]){s[v]=1;o.push(v);}});return o.sort();}
+
+function buildFilters(){
+  fill('ft',uniq(open.map(function(i){return gf(i,'Type');})),'All RAID Types');
+  fill('fs',uniq(open.map(function(i){return gf(i,'Status');})),'All Statuses');
+  fill('fr',uniq(open.map(function(i){return gf(i,'RAG');})),'All RAG');
+  var w=[];open.forEach(function(i){(gf(i,'WS')||'').split(';#').forEach(function(x){if(x)w.push(x);});});
+  fill('fw',uniq(w),'All Workstreams');
+  fill('fo',uniq(open.map(function(i){return gf(i,'Owner');})),'All Owners');
+}
+
+function fill(id,opts,ph){
+  var e=document.getElementById(id),c=e.value;
+  e.innerHTML='<option value="">'+ph+'</option>'+opts.map(function(o){return '<option value="'+esc(o)+'"'+(o===c?' selected':'')+'>'+esc(o)+'</option>';}).join('');
+}
+
+function applyFilters(){
+  var t=gv('ft'),s=gv('fs'),r=gv('fr'),w=gv('fw'),o=gv('fo');
+  filt=open.filter(function(x){
+    if(t&&gf(x,'Type')!==t)return false;
+    if(s&&gf(x,'Status')!==s)return false;
+    if(r&&gf(x,'RAG')!==r)return false;
+    if(w&&(gf(x,'WS')||'').split(';#').indexOf(w)<0)return false;
+    if(o&&gf(x,'Owner')!==o)return false;
+    return true;
+  });
+  pg=1;kpis();table();
+}
+
+function kpis(){
+  var today=new Date(),ri=0,is=0,ot=0,re=0,ov=0,ag=0;
+  filt.forEach(function(x){
+    var t=gf(x,'Type'),r=gf(x,'RAG'),d=gf(x,'Due'),w=parseFloat(gf(x,'Weeks')||0);
+    if(t==='Risk')ri++;else if(t==='Issue')is++;else ot++;
+    if(r==='High')re++;
+    if(d&&new Date(d)<today)ov++;
+    if(w>12)ag++;
+  });
+  sv('k0',filt.length);sv('k1',ri);sv('k2',is);sv('k3',ot);sv('k4',re);sv('k5',ov);sv('k6',ag);
+}
+
+function table(){
+  var sorted=filt.slice().sort(function(a,b){
+    var av=gf(a,sc),bv=gf(b,sc);
+    if(sc==='Weeks'){av=parseFloat(av)||0;bv=parseFloat(bv)||0;}
+    if(sc==='Due'){av=av?+new Date(av):0;bv=bv?+new Date(bv):0;}
+    return av<bv?sd:av>bv?-sd:0;
+  });
+  var tot=sorted.length,pages=Math.ceil(tot/PS)||1;
+  pg=Math.min(pg,pages);
+  var sl=sorted.slice((pg-1)*PS,pg*PS);
+  sv('rc',tot+' item'+(tot!==1?'s':''));
+  document.querySelectorAll('thead th').forEach(function(t){t.classList.remove('asc','desc');});
+  document.querySelectorAll('thead th[data-col]').forEach(function(t){if(t.dataset.col===sc)t.classList.add(sd===1?'asc':'desc');});
+  var today=new Date();
+  document.getElementById('tb').innerHTML=sl.length?sl.map(function(x){
+    var id=gf(x,'ID'),type=gf(x,'Type'),title=esc(gf(x,'Title'));
+    var ws=esc((gf(x,'WS')||'').replace(/;#/g,', '));
+    var own=esc(gf(x,'Owner')),rag=gf(x,'RAG');
+    var due=gf(x,'Due'),wks=parseFloat(gf(x,'Weeks')||0);
+    var ds=due?new Date(due).toLocaleDateString('en-AU',{day:'2-digit',month:'short',year:'2-digit'}):'—';
+    var ov=due&&new Date(due)<today?' style="color:var(--red)"':'';
+    var wc=wks>26?'vaged':wks>12?'aged':'';
+    var rc=rag==='High'?'rH':rag==='Medium'?'rM':rag==='Low'?'rL':'r_';
+    var note=esc((gf(x,'Notes')||'').substring(0,110).split('\n')[0]);
+    return '<tr><td class="idc">'+id+'</td><td><span class="tb">'+esc(type)+'</span></td><td><div class="trunc" title="'+title+'">'+title+'</div></td><td style="color:var(--muted);font-size:11px">'+ws+'</td><td>'+own+'</td><td><span class="rag '+rc+'">'+esc(rag||'—')+'</span></td><td'+ov+'>'+ds+'</td><td><span class="wp '+wc+'">'+Math.round(wks)+'w</span></td><td><div class="note">'+note+'</div></td></tr>';
+  }).join(''):'<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--muted)">No items match filters</td></tr>';
+  var pe=document.getElementById('pg');
+  if(pages<=1){pe.innerHTML='';return;}
+  var h='<button class="pb" id="pp">‹ Prev</button>';
+  for(var p=1;p<=pages;p++){
+    if(p===1||p===pages||Math.abs(p-pg)<=2)h+='<button class="pb'+(p===pg?' on':'')+'" data-p="'+p+'">'+p+'</button>';
+    else if(Math.abs(p-pg)===3)h+='<span style="color:var(--muted)">…</span>';
+  }
+  h+='<button class="pb" id="np">Next ›</button>';
+  pe.innerHTML=h;
+  pe.querySelector('#pp').disabled=pg===1;
+  pe.querySelector('#np').disabled=pg===pages;
+  pe.querySelector('#pp').onclick=function(){pg--;table();};
+  pe.querySelector('#np').onclick=function(){pg++;table();};
+  pe.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){pg=+this.dataset.p;table();};});
+}
+
+document.getElementById('btn-load').addEventListener('click',loadSP);
+document.getElementById('btn-demo').addEventListener('click',loadDemo);
+document.getElementById('btn-clear').addEventListener('click',function(){
+  ['ft','fs','fr','fw','fo'].forEach(function(id){document.getElementById(id).value='';});
+  applyFilters();
+});
+['ft','fs','fr','fw','fo'].forEach(function(id){
+  document.getElementById(id).addEventListener('change',applyFilters);
+});
+document.querySelectorAll('thead th[data-col]').forEach(function(th){
+  th.addEventListener('click',function(){
+    var c=this.dataset.col;
+    if(sc===c)sd*=-1;else{sc=c;sd=-1;}
+    pg=1;table();
+  });
+});
+
+// Auto-load on page open if inside SharePoint
+try {
+  if(window._spPageContextInfo && window._spPageContextInfo.webAbsoluteUrl) {
+    loadSP();
+  }
+} catch(e){}
+</script>
+</body>
+</html>
